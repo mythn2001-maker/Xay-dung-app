@@ -1,0 +1,19 @@
+name: xaydung_calc
+description: Tính diện tích, đơn giá thiết kế và đơn giá xây dựng.
+publish_to: none
+version: 1.1.0+2
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.2.0
+  pdf: ^3.10.8
+  printing: ^5.12.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/
