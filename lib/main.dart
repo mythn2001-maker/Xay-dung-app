@@ -200,13 +200,13 @@ class EditorScreen extends StatefulWidget {
 class _EditorState extends State<EditorScreen> {
   Project get pr => widget.project;
   late final name = TextEditingController(text: pr.name);
-  late final design = TextEditingController(text: fmt(pr.designPrice));
-  late final build = TextEditingController(text: fmt(pr.buildPrice));
+  late final designCtl = TextEditingController(text: fmt(pr.designPrice));
+  late final buildCtl = TextEditingController(text: fmt(pr.buildPrice));
 
   void _changed() {
     pr.name = name.text.trim();
-    pr.designPrice = p(design.text);
-    pr.buildPrice = p(build.text);
+    pr.designPrice = p(designCtl.text);
+    pr.buildPrice = p(buildCtl.text);
     pr.updated = DateTime.now().millisecondsSinceEpoch;
     widget.onSave();
     setState(() {});
@@ -354,8 +354,8 @@ class _EditorState extends State<EditorScreen> {
             ),
           ),
         section('Đơn giá (đ/m²)'),
-        field(design, 'Đơn giá thiết kế', number: true, onChanged: (_) => _changed()),
-        field(build, 'Đơn giá xây dựng', number: true, onChanged: (_) => _changed()),
+        field(designCtl, 'Đơn giá thiết kế', number: true, onChanged: (_) => _changed()),
+        field(buildCtl, 'Đơn giá xây dựng', number: true, onChanged: (_) => _changed()),
         section('Chi phí phát sinh',
             action: TextButton.icon(
                 icon: const Icon(Icons.add),
