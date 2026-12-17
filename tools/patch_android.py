@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Vá thư mục android/ do `flutter create` sinh ra để dùng thông báo hẹn giờ
+(flutter_local_notifications). Chạy: python3 tools/patch_android.py android
+
+Việc làm:
+  1. Bật core library desugaring trong app/build.gradle(.kts)
+  2. Thêm quyền RECEIVE_BOOT_COMPLETED và 2 receiver vào AndroidManifest.xml
+Chạy lại nhiều lần vẫn an toàn. Thiếu một thay đổi nào thì thoát mã 1 và nói rõ lý do.
+"""
+import pathlib
+import re
+import sys
+
+DESUGAR = "com.android.tools:desugar_jdk_libs:2.1.4"
+
+
+def patch_gradle(path: pathlib.Path) -> None:
+    s = path.read_text(encoding="utf-8")
+    kts = path.suffix == ".kts"
+    flag = "isCoreLibraryDesugaringEnabled = true" if kts else "coreLibraryDesugaringEnabled true"
+    if "ibraryDesugaringEnabled" not in s:
+        if re.search(r"compileOptions\s*\{", s):
+            s = re.sub(r"(compileOptions\s*\{)", lambda m: m.group(1) + "\n        " + flag, s, count=1)
+        else:
+            s = re.sub(
+                r"(\n\s*android\s*\{)",
+                lambda m: m.group(1) + "\n    compileOptions {\n        " + flag + "\n    }",
+                s,
+                count=1,
+            )
+    if "coreLibraryDesugaring" not in s.replace("ibraryDesugaringEnabled", ""):
+        dep = (
+            f'    coreLibraryDesugaring("{DESUGAR}")'
+            if kts
+            else f"    coreLibraryDesugaring '{DESUGAR}'"
+        )
+        s += f"\ndependencies {{\n{dep}\n}}\n"
+    path.write_text(s, encoding="utf-8")
+
+
+RECEIVERS = """
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+"""
+BOOT = '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n'
+
+
+def patch_manifest(path: pathlib.Path) -> None:
+    s = path.read_text(encoding="utf-8")
+    if "RECEIVE_BOOT_COMPLETED" not in s:
+        s = re.sub(r"(<manifest[^>]*>)", lambda m: m.group(1) + "\n" + BOOT.rstrip("\n"), s, count=1)
+    if "ScheduledNotificationReceiver" not in s:
+        s = s.replace("</application>", RECEIVERS + "    </application>", 1)
+    path.write_text(s, encoding="utf-8")
+
+
+def verify(root: pathlib.Path, gradle: pathlib.Path) -> list:
+    errs = []
+    g = gradle.read_text(encoding="utf-8")
+    if "ibraryDesugaringEnabled" not in g:
+        errs.append(f"{gradle}: chưa bật desugaring")
+    if DESUGAR not in g:
+        errs.append(f"{gradle}: chưa có thư viện desugar_jdk_libs")
+    m = (root / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+    for need in ("RECEIVE_BOOT_COMPLETED", "ScheduledNotificationReceiver", "ScheduledNotificationBootReceiver"):
+        if need not in m:
+            errs.append(f"AndroidManifest.xml: thiếu {need}")
+    return errs
+
+
+def main() -> int:
+    root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "android")
+    gradle = next((p for p in (root / "app/build.gradle.kts", root / "app/build.gradle") if p.exists()), None)
+    manifest = root / "app/src/main/AndroidManifest.xml"
+    if gradle is None or not manifest.exists():
+        print(f"Không tìm thấy build.gradle(.kts) hoặc AndroidManifest.xml trong {root}")
+        return 1
+    patch_gradle(gradle)
+    patch_manifest(manifest)
+    errs = verify(root, gradle)
+    if errs:
+        print("Vá Android chưa đủ, mẫu của Flutter có thể đã đổi:")
+        for e in errs:
+            print(" -", e)
+        return 1
+    print(f"Đã vá {gradle.name} và AndroidManifest.xml")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
