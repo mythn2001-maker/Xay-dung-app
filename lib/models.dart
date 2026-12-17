@@ -316,6 +316,12 @@ class Project {
   List<Expense> receipts = [];
   List<Log> logs = [];
   Map<String, double> qty = {}; // khối lượng công tác
+  String customer = '', note = '';
+  List<Item>? _design; // hạng mục thiết kế, tách khỏi thi công
+  // Dữ liệu cũ: chép một lần từ danh sách chung, sau đó độc lập
+  List<Item> get designItems =>
+      _design ??= [for (final e in items) Item.fromJson(e.toJson())];
+  double get designArea => designItems.fold(0.0, (a, e) => a + e.area);
   String pack = '', level = 'Trung bình';
   Map<String, double> sur = {}, packs = {}; // chốt theo công trình
   QuoteOpt dopt = QuoteOpt(), bopt = QuoteOpt(); // chiết khấu, VAT: thiết kế, thi công
@@ -342,7 +348,7 @@ class Project {
         updated = updated ?? DateTime.now().millisecondsSinceEpoch;
 
   double get totalArea => items.fold(0.0, (a, e) => a + e.area);
-  double get designCost => totalArea * designPrice;
+  double get designCost => designArea * designPrice;
   double get surPct => sur.values.fold(0.0, (a, e) => a + e);
   double get buildCost => totalArea * buildPrice * (1 + surPct / 100);
   double get extraCost => extras.fold(0.0, (a, e) => a + e.amount);
@@ -401,6 +407,9 @@ class Project {
         'dopt': dopt.toJson(),
         'bopt': bopt.toJson(),
         'budget': budget,
+        'cus': customer,
+        'note': note,
+        'ditems': designItems.map((e) => e.toJson()).toList(),
       };
 
   factory Project.fromJson(Map j) => Project(
@@ -427,7 +436,10 @@ class Project {
         ..packs = _nums(j['packs'])
         ..dopt = QuoteOpt.fromJson(j['dopt'])
         ..bopt = QuoteOpt.fromJson(j['bopt'])
-        ..budget = _nums(j['budget']);
+        ..budget = _nums(j['budget'])
+        ..customer = _s(j['cus'])
+        ..note = _s(j['note'])
+        .._design = j['ditems'] is List ? _maps(j['ditems'], Item.fromJson) : null;
 
   static Map<String, double> _nums(dynamic m) => {
         if (m is Map)
@@ -438,11 +450,11 @@ class Project {
   String quoteText(bool design) {
     final b = StringBuffer(
         design ? 'BÁO GIÁ THIẾT KẾ: $title\n' : 'BÁO GIÁ THI CÔNG: $title\n');
-    for (final e in items) {
+    for (final e in design ? designItems : items) {
       b.writeln(
           '- ${e.name}: ${e.dims} × hệ số ${fmt(e.k)} = ${e.area.toStringAsFixed(2)} m²');
     }
-    b.writeln('Tổng diện tích: ${totalArea.toStringAsFixed(2)} m²');
+    b.writeln('Tổng diện tích: ${(design ? designArea : totalArea).toStringAsFixed(2)} m²');
     if (design) {
       b.writeln('Thiết kế (${money(designPrice)}/m²): ${money(designCost)}');
     } else {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'models.dart';
 import 'ui.dart';
-import 'excel_export.dart';
+import 'excel_preview.dart';
 import 'gantt_screen.dart';
 import 'materials_screen.dart';
 import 'money_section.dart';
@@ -18,9 +18,11 @@ class ManageScreen extends StatefulWidget {
 class _ManageState extends State<ManageScreen> {
   Project get pr => widget.project;
   late final addr = TextEditingController(text: pr.address);
+  late final cus = TextEditingController(text: pr.customer);
   late final phone = TextEditingController(text: pr.phone);
 
   void _changed() {
+    pr.customer = cus.text.trim();
     pr.address = addr.text.trim();
     pr.phone = phone.text.trim();
     pr.updated = DateTime.now().millisecondsSinceEpoch;
@@ -129,12 +131,13 @@ class _ManageState extends State<ManageScreen> {
                 onPressed: () =>
                     _open(MaterialsScreen(pr: pr, onSave: _changed))),
             IconButton(
-                tooltip: 'Xuất Excel',
+                tooltip: 'Xem / xuất Excel',
                 icon: const Icon(Icons.table_view),
-                onPressed: () => exportExcel(pr)),
+                onPressed: () => _open(ExcelPreview(project: pr))),
           ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         sectionTitle(context, 'Thông tin công trình'),
+        field(cus, 'Tên khách hàng', onChanged: (_) => _changed()),
         field(addr, 'Địa chỉ công trình', onChanged: (_) => _changed()),
         field(phone, 'Số điện thoại khách', onChanged: (_) => _changed()),
         ListTile(

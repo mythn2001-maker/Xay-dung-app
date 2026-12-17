@@ -1,8 +1,8 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'config.dart';
 import 'models.dart';
 
@@ -15,7 +15,9 @@ pw.MemoryImage? _loadLogo(String b64) {
   }
 }
 
-Future<void> exportPdf(Project pr, Company co, {required bool design}) async {
+Future<Uint8List> buildPdf(Project pr, Company co, {required bool design}) async {
+  final list = design ? pr.designItems : pr.items;
+  final sumArea = design ? pr.designArea : pr.totalArea;
   final reg =
       pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Regular.ttf'));
   final bold =
@@ -70,15 +72,15 @@ Future<void> exportPdf(Project pr, Company co, {required bool design}) async {
       );
 
   final areaRows = [
-    for (var i = 0; i < pr.items.length; i++)
+    for (var i = 0; i < list.length; i++)
       [
         '${i + 1}',
-        pr.items[i].name,
-        pr.items[i].dims,
-        fmt(pr.items[i].k),
-        pr.items[i].area.toStringAsFixed(2),
+        list[i].name,
+        list[i].dims,
+        fmt(list[i].k),
+        list[i].area.toStringAsFixed(2),
       ],
-    ['', 'Tổng diện tích', '', '', pr.totalArea.toStringAsFixed(2)],
+    ['', 'Tổng diện tích', '', '', sumArea.toStringAsFixed(2)],
   ];
 
   final List<List<String>> costRows;
@@ -127,9 +129,10 @@ Future<void> exportPdf(Project pr, Company co, {required bool design}) async {
       pw.Text(design ? 'BÁO GIÁ THIẾT KẾ' : 'BÁO GIÁ THI CÔNG',
           style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold)),
       pw.SizedBox(height: 6),
-      pw.Text('Công trình / khách hàng: ${pr.title}'),
-      if (pr.address.isNotEmpty) pw.Text('Địa chỉ công trình: ${pr.address}'),
-      if (pr.phone.isNotEmpty) pw.Text('Điện thoại khách: ${pr.phone}'),
+      pw.Text('Công trình: ${pr.title}'),
+      pw.Text('Tên khách hàng: ${pr.customer}'),
+      pw.Text('Địa chỉ: ${pr.address}'),
+      pw.Text('Số điện thoại: ${pr.phone}'),
       pw.Text('Ngày lập: ${dmyDate(DateTime.now())}'),
       heading('1. Diện tích'),
       pw.TableHelper.fromTextArray(
@@ -225,6 +228,7 @@ Future<void> exportPdf(Project pr, Company co, {required bool design}) async {
           ],
         ),
       ],
+      if (pr.note.isNotEmpty) pw.Text('Ghi chú: ${pr.note}'),
       pw.SizedBox(height: 16),
       pw.Text(
           'Báo giá có hiệu lực ${cfg.text['Hiệu lực báo giá (ngày)']} ngày kể từ ngày lập'
@@ -232,16 +236,11 @@ Future<void> exportPdf(Project pr, Company co, {required bool design}) async {
       pw.SizedBox(height: 24),
       pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceAround, children: [
         pw.Text('KHÁCH HÀNG', style: head),
-        pw.Text('ĐẠI DIỆN NHÀ THẦU', style: head),
+        pw.Text('ĐẠI DIỆN CÔNG TY', style: head),
       ]),
       pw.SizedBox(height: 60),
     ],
   ));
 
-  var safe = pr.name.replaceAll(RegExp(r'[^A-Za-z0-9_\- ]'), '').trim();
-  if (safe.isEmpty) safe = 'cong-trinh';
-  await Printing.sharePdf(
-      bytes: await doc.save(),
-      filename:
-          'bao-gia-${design ? "thiet-ke" : "thi-cong"}-${safe.replaceAll(' ', '-')}.pdf');
+  return doc.save();
 }

@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:flutter/material.dart';
+import 'files.dart';
 import 'materials_screen.dart';
 import 'models.dart';
 
@@ -29,9 +30,9 @@ String _sheet(List<List<Object>> rows) {
   return b.toString();
 }
 
-Future<void> exportExcel(Project pr) async {
+Map<String, List<List<Object>>> excelSheets(Project pr) {
   String day(int ms) => dmyDate(DateTime.fromMillisecondsSinceEpoch(ms));
-  final sheets = <String, List<List<Object>>>{
+  return {
     'Tong hop': [
       ['Công trình', pr.title],
       ['Diện tích quy đổi (m²)', pr.totalArea],
@@ -55,6 +56,10 @@ Future<void> exportExcel(Project pr) async {
     ],
   };
 
+}
+
+Future<void> exportExcel(BuildContext context, Project pr) async {
+  final sheets = excelSheets(pr);
   const ns = 'http://schemas.openxmlformats.org';
   const rel = '$ns/officeDocument/2006/relationships';
   const ct = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
@@ -84,11 +89,10 @@ Future<void> exportExcel(Project pr) async {
     final bytes = utf8.encode(text);
     zip.addFile(ArchiveFile(name, bytes.length, bytes));
   });
-  await SharePlus.instance.share(ShareParams(
-    files: [
-      XFile.fromData(Uint8List.fromList(ZipEncoder().encode(zip)!),
-          mimeType: '$ct.sheet')
-    ],
-    fileNameOverrides: ['khaitoan-${DateTime.now().millisecondsSinceEpoch}.xlsx'],
-  ));
+  final d = DateTime.now();
+  await saveOrShare(
+      context,
+      Uint8List.fromList(ZipEncoder().encode(zip)!),
+      fileName('Quản lý - ${pr.title} - ${d.day}-${d.month}-${d.year}', 'xlsx'),
+      '$ct.sheet');
 }

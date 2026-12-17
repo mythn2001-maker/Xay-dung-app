@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'files.dart';
 import 'ui.dart';
 
 class WorkersScreen extends StatefulWidget {
@@ -39,6 +40,15 @@ class _WorkersState extends State<WorkersScreen> {
         title: const Text('Thầu / thợ'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextButton.icon(
+                icon: const Icon(Icons.contacts),
+                label: const Text('Chọn từ danh bạ điện thoại'),
+                onPressed: () async {
+                  final r = await native.invokeMapMethod<String, String>('contact');
+                  if (r == null) return;
+                  n.text = r['n'] ?? '';
+                  t.text = r['t'] ?? '';
+                }),
             field(n, 'Tên'),
             field(j, 'Nghề (xây, điện, nước...)'),
             field(t, 'Số điện thoại'),

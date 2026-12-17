@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'files.dart';
 import 'models.dart';
 import 'ui.dart';
 
@@ -41,6 +43,23 @@ class LogSection extends StatelessWidget {
           ActionChip(
               label: const Text('Chọn ảnh'),
               onPressed: () => _add(context, ImageSource.gallery)),
+          ActionChip(
+              avatar: const Icon(Icons.mic),
+              label: const Text('Giọng nói'),
+              onPressed: () async {
+                try {
+                  final s = await native.invokeMethod<String>('speak');
+                  if (s == null || s.isEmpty) return;
+                  pr.logs.insert(
+                      0, Log(DateTime.now().millisecondsSinceEpoch, s, ''));
+                  changed();
+                } on PlatformException catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('${e.message}')));
+                  }
+                }
+              }),
           ActionChip(
               label: const Text('Ghi chú'),
               onPressed: () => _add(context, null)),

@@ -36,6 +36,10 @@ class App extends StatelessWidget {
         ],
         theme: ThemeData(
             colorSchemeSeed: const Color(0xFF1E3A8A), useMaterial3: true),
+        // chừa chỗ cho thanh điều hướng của Android ở mọi màn hình
+        builder: (c, child) => ColoredBox(
+            color: Theme.of(c).scaffoldBackgroundColor,
+            child: SafeArea(top: false, child: child!)),
         home: const ListScreen(),
       );
 }

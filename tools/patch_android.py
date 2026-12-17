@@ -47,6 +47,15 @@ def disable_release_lint(path: pathlib.Path) -> None:
         path.write_text(s, encoding="utf-8")
 
 
+# Nhận dạng chữ trên máy (đọc biên lai), mô hình đóng sẵn trong APK
+def add_mlkit(path: pathlib.Path) -> None:
+    s = path.read_text(encoding="utf-8")
+    if "mlkit:text-recognition" not in s:
+        dep = "com.google.mlkit:text-recognition:16.0.1"
+        line = f'implementation("{dep}")' if path.suffix == ".kts" else f"implementation '{dep}'"
+        path.write_text(s + f"\ndependencies {{\n    {line}\n}}\n", encoding="utf-8")
+
+
 RECEIVERS = """
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
@@ -93,7 +102,14 @@ def main() -> int:
         return 1
     patch_gradle(gradle)
     disable_release_lint(gradle)
+    add_mlkit(gradle)
     patch_manifest(manifest)
+    main_kt = root / "app/src/main/kotlin/vn/khaitoan/xaydung_calc/MainActivity.kt"
+    if not main_kt.exists():
+        print(f"Không thấy {main_kt}")
+        return 1
+    src = pathlib.Path(__file__).resolve().parent.parent / "android_src/MainActivity.kt"
+    main_kt.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
     errs = verify(root, gradle)
     if errs:
         print("Vá Android chưa đủ, mẫu của Flutter có thể đã đổi:")

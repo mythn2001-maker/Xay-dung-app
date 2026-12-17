@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'files.dart';
+import 'receipt.dart';
 import 'config.dart';
 import 'models.dart';
 import 'ui.dart';
@@ -128,6 +132,52 @@ class MoneySection extends StatelessWidget {
   final VoidCallback changed;
   const MoneySection({super.key, required this.pr, required this.changed});
 
+  // Chụp biên lai: đọc chữ trên máy, điền sẵn, người dùng kiểm tra rồi bấm Lưu
+  Future<void> _scan(BuildContext context, ImageSource src) async {
+    try {
+      final x = await ImagePicker()
+          .pickImage(source: src, maxWidth: 2000, imageQuality: 90);
+      if (x == null) return;
+      final text = await native.invokeMethod<String>('ocr', {'path': x.path});
+      if (!context.mounted) return;
+      final r = parseReceipt(text ?? '');
+      final income = await showDialog<bool>(
+        context: context,
+        builder: (c) => SimpleDialog(
+          title: const Text('Ghi biên lai vào'),
+          children: [
+            for (final v in [r.income, !r.income])
+              SimpleDialogOption(
+                  onPressed: () => Navigator.pop(c, v),
+                  child: Text(
+                      '${v ? 'Khoản thu' : 'Khoản chi'}${v == r.income ? ' (đề xuất)' : ''}')),
+          ],
+        ),
+      );
+      if (income == null || !context.mounted) return;
+      if (r.amount == 0) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Không đọc được số tiền, hãy nhập tay')));
+      }
+      final e = await editEntry(
+          context,
+          pr,
+          income,
+          Expense(r.note, r.amount,
+              (r.date ?? DateTime.now()).millisecondsSinceEpoch));
+      if (e == null) return;
+      final before = pr.budgetLevelOf(e.cat);
+      (income ? pr.receipts : pr.expenses).add(e);
+      changed();
+      if (!income && context.mounted) _budgetAlert(context, pr, e.cat, before);
+    } on PlatformException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Không đọc được biên lai: ${e.message}')));
+      }
+    }
+  }
+
   List<Widget> _list(BuildContext context, List<Expense> list, bool income) => [
         sectionTitle(context, income ? 'Thu tiền khách' : 'Chi phí',
             action: TextButton.icon(
@@ -224,6 +274,16 @@ class MoneySection extends StatelessWidget {
           ]),
         ),
       ),
+      Wrap(spacing: 6, children: [
+        ActionChip(
+            avatar: const Icon(Icons.receipt_long),
+            label: const Text('Chụp biên lai'),
+            onPressed: () => _scan(context, ImageSource.camera)),
+        ActionChip(
+            avatar: const Icon(Icons.image),
+            label: const Text('Ảnh biên lai có sẵn'),
+            onPressed: () => _scan(context, ImageSource.gallery)),
+      ]),
       ..._list(context, pr.receipts, true),
       ..._list(context, pr.expenses, false),
     ]);

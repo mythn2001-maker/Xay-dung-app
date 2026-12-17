@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'config.dart';
 import 'models.dart';
 import 'ui.dart';
 import 'item_dialog.dart';
 import 'quick_dialog.dart';
-import 'pdf_export.dart';
+import 'preview_screen.dart';
 
 class QuoteScreen extends StatefulWidget {
   final Project project;
@@ -25,6 +24,7 @@ class QuoteScreen extends StatefulWidget {
 
 class _QuoteState extends State<QuoteScreen> {
   Project get pr => widget.project;
+  List<Item> get items => widget.design ? pr.designItems : pr.items;
   bool get design => widget.design;
   late final priceCtl =
       TextEditingController(text: group(design ? pr.designPrice : pr.buildPrice));
@@ -72,14 +72,16 @@ class _QuoteState extends State<QuoteScreen> {
     _changed();
   }
 
-  Future<void> _pdf() async {
-    try {
-      await exportPdf(pr, widget.company, design: design);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Không xuất được PDF: $e')));
-    }
+  Future<void> _preview() async {
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => PreviewScreen(
+                project: pr,
+                company: widget.company,
+                design: design,
+                onSave: widget.onSave)));
+    if (mounted) setState(() {});
   }
 
   @override
@@ -101,7 +103,7 @@ class _QuoteState extends State<QuoteScreen> {
                   onPressed: () async {
                     final r = await showQuickDialog(context);
                     if (r != null && r.isNotEmpty) {
-                      pr.items.addAll(r);
+                      items.addAll(r);
                       _changed();
                     }
                   }),
@@ -111,33 +113,33 @@ class _QuoteState extends State<QuoteScreen> {
                   onPressed: () async {
                     final r = await showItemDialog(context);
                     if (r != null) {
-                      pr.items.add(r);
+                      items.add(r);
                       _changed();
                     }
                   }),
             ])),
-        if (pr.items.isEmpty)
+        if (items.isEmpty)
           const Padding(
               padding: EdgeInsets.all(8),
               child: Text('Chưa có hạng mục. Bấm "Thêm" để nhập.')),
-        for (var i = 0; i < pr.items.length; i++)
+        for (var i = 0; i < items.length; i++)
           Dismissible(
-            key: ObjectKey(pr.items[i]),
+            key: ObjectKey(items[i]),
             background: Container(color: Colors.red.shade200),
             onDismissed: (_) {
-              removeWithUndo(context, pr.items, i, _changed);
+              removeWithUndo(context, items, i, _changed);
             },
             child: ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(pr.items[i].name),
+              title: Text(items[i].name),
               subtitle:
-                  Text('${pr.items[i].dims} × hệ số ${fmt(pr.items[i].k)}'),
-              trailing: Text('${pr.items[i].area.toStringAsFixed(2)} m²',
+                  Text('${items[i].dims} × hệ số ${fmt(items[i].k)}'),
+              trailing: Text('${items[i].area.toStringAsFixed(2)} m²',
                   style: const TextStyle(fontWeight: FontWeight.bold)),
               onTap: () async {
-                final r = await showItemDialog(context, pr.items[i]);
+                final r = await showItemDialog(context, items[i]);
                 if (r != null) {
-                  pr.items[i] = r;
+                  items[i] = r;
                   _changed();
                 }
               },
@@ -232,7 +234,7 @@ class _QuoteState extends State<QuoteScreen> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              moneyRow('Tổng diện tích', '${pr.totalArea.toStringAsFixed(2)} m²'),
+              moneyRow('Tổng diện tích', '${(design ? pr.designArea : pr.totalArea).toStringAsFixed(2)} m²'),
               if (design)
                 moneyRow('Thiết kế', money(pr.designCost))
               else ...[
@@ -260,13 +262,9 @@ class _QuoteState extends State<QuoteScreen> {
         Row(children: [
           Expanded(
             child: OutlinedButton.icon(
-              icon: const Icon(Icons.copy),
-              label: const Text('Sao chép'),
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: pr.quoteText(design)));
-                ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Đã sao chép báo giá')));
-              },
+              icon: const Icon(Icons.edit_document),
+              label: const Text('Xem / Sửa'),
+              onPressed: _preview,
             ),
           ),
           const SizedBox(width: 12),
@@ -274,7 +272,7 @@ class _QuoteState extends State<QuoteScreen> {
             child: FilledButton.icon(
               icon: const Icon(Icons.picture_as_pdf),
               label: const Text('Xuất PDF'),
-              onPressed: _pdf,
+              onPressed: _preview,
             ),
           ),
         ]),
