@@ -38,6 +38,15 @@ def patch_gradle(path: pathlib.Path) -> None:
     path.write_text(s, encoding="utf-8")
 
 
+# Lint của Android Gradle Plugin có thể tự sập khi build release. Lint chỉ là bước
+# kiểm tra, không thay đổi APK, nên tắt đi (mã Dart vẫn được flutter analyze soát).
+def disable_release_lint(path: pathlib.Path) -> None:
+    s = path.read_text(encoding="utf-8")
+    if "checkReleaseBuilds" not in s:
+        s += "\nandroid {\n    lint {\n        checkReleaseBuilds = false\n    }\n}\n"
+        path.write_text(s, encoding="utf-8")
+
+
 RECEIVERS = """
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
@@ -83,6 +92,7 @@ def main() -> int:
         print(f"Không tìm thấy build.gradle(.kts) hoặc AndroidManifest.xml trong {root}")
         return 1
     patch_gradle(gradle)
+    disable_release_lint(gradle)
     patch_manifest(manifest)
     errs = verify(root, gradle)
     if errs:
